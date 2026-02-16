@@ -23,6 +23,13 @@ defmodule OpentelemetryCommanded.Application do
       &__MODULE__.handle_stop/4,
       []
     )
+
+    :telemetry.attach(
+      {__MODULE__, :exception},
+      [:commanded, :application, :dispatch, :exception],
+      &__MODULE__.handle_exception/4,
+      []
+    )
   end
 
   def handle_start(_event, _, meta, _) do
@@ -62,6 +69,24 @@ defmodule OpentelemetryCommanded.Application do
     if error = meta[:error] do
       Span.set_status(ctx, OpenTelemetry.status(:error, inspect(error)))
     end
+
+    OpentelemetryTelemetry.end_telemetry_span(@tracer_id, meta)
+  end
+
+  def handle_exception(
+        _event,
+        _measurements,
+        %{kind: kind, reason: reason, stacktrace: stacktrace} = meta,
+        _config
+      ) do
+    ctx = OpentelemetryTelemetry.set_current_telemetry_span(@tracer_id, meta)
+
+    # try to normalize all errors to Elixir exceptions
+    exception = Exception.normalize(kind, reason, stacktrace)
+
+    # record exception and mark the span as errored
+    Span.record_exception(ctx, exception, stacktrace)
+    Span.set_status(ctx, OpenTelemetry.status(:error, inspect(reason)))
 
     OpentelemetryTelemetry.end_telemetry_span(@tracer_id, meta)
   end

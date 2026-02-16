@@ -42,12 +42,13 @@ defmodule OpentelemetryCommanded.MixProject do
     [
       {:commanded, "~> 1.4"},
       {:opentelemetry_telemetry, "~> 1.0"},
+      {:opentelemetry_process_propagator, "~> 0.3"},
       {:telemetry, "~> 1.0"},
       {:opentelemetry, "~> 1.0"},
 
       # Testing
       {:jason, "~> 1.2", only: :test},
-      {:ecto, "~> 3.7.1", only: :test},
+      {:ecto, "~> 3.11", only: :test},
 
       # Tools
       {:ex_doc, ">= 0.0.0", only: [:dev], runtime: false}

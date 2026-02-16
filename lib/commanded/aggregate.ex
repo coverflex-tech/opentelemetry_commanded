@@ -2,40 +2,60 @@ defmodule OpentelemetryCommanded.Aggregate do
   @moduledoc false
 
   require OpenTelemetry.Tracer
+  require Logger
 
   import OpentelemetryCommanded.Util
 
   alias OpenTelemetry.Span
+  alias OpenTelemetry.Ctx
 
   @tracer_id __MODULE__
 
   def setup() do
-    :telemetry.attach(
-      {__MODULE__, :start},
-      [:commanded, :aggregate, :execute, :start],
-      &__MODULE__.handle_start/4,
-      []
-    )
+    Logger.debug("[OpentelemetryCommanded.Aggregate] Setting up telemetry handlers")
 
-    :telemetry.attach(
-      {__MODULE__, :stop},
-      [:commanded, :aggregate, :execute, :stop],
-      &__MODULE__.handle_stop/4,
-      []
-    )
+    result_start =
+      :telemetry.attach(
+        {__MODULE__, :start},
+        [:commanded, :aggregate, :execute, :start],
+        &__MODULE__.handle_start/4,
+        []
+      )
 
-    :telemetry.attach(
-      {__MODULE__, :exception},
-      [:commanded, :aggregate, :execute, :exception],
-      &__MODULE__.handle_exception/4,
-      []
+    result_stop =
+      :telemetry.attach(
+        {__MODULE__, :stop},
+        [:commanded, :aggregate, :execute, :stop],
+        &__MODULE__.handle_stop/4,
+        []
+      )
+
+    result_exception =
+      :telemetry.attach(
+        {__MODULE__, :exception},
+        [:commanded, :aggregate, :execute, :exception],
+        &__MODULE__.handle_exception/4,
+        []
+      )
+
+    Logger.debug(
+      "[OpentelemetryCommanded.Aggregate] Telemetry attach results: start=#{inspect(result_start)}, stop=#{inspect(result_stop)}, exception=#{inspect(result_exception)}"
     )
   end
 
   def handle_start(_event, _, meta, _) do
     context = meta.execution_context
 
-    safe_context_propagation(context.metadata["trace_ctx"])
+    Logger.debug(
+      "[OpentelemetryCommanded.Aggregate] handle_start called for command: #{inspect(struct_name(context.command))}, aggregate: #{meta.aggregate_uuid}"
+    )
+
+    # The aggregate runs in a GenServer process, separate from the dispatcher.
+    # We need to propagate the trace context so the span is properly connected.
+    # Try multiple approaches:
+    # 1. First try to get context from the caller process (meta.caller)
+    # 2. Fall back to trace_ctx from command metadata
+    propagate_context(meta.caller, context.metadata["trace_ctx"])
 
     attributes = [
       "commanded.aggregate_uuid": meta.aggregate_uuid,
@@ -94,5 +114,29 @@ defmodule OpentelemetryCommanded.Aggregate do
     Span.set_status(ctx, OpenTelemetry.status(:error, inspect(reason)))
 
     OpentelemetryTelemetry.end_telemetry_span(@tracer_id, meta)
+  end
+
+  # Try to propagate context from caller process, fall back to metadata
+  defp propagate_context(caller_pid, trace_ctx) when is_pid(caller_pid) do
+    try do
+      case OpentelemetryProcessPropagator.fetch_ctx(caller_pid) do
+        :undefined ->
+          safe_context_propagation(trace_ctx)
+
+        parent_ctx ->
+          Ctx.attach(parent_ctx)
+      end
+    rescue
+      _ ->
+        # If fetch_ctx fails for any reason, fall back to metadata
+        safe_context_propagation(trace_ctx)
+    catch
+      _, _ ->
+        safe_context_propagation(trace_ctx)
+    end
+  end
+
+  defp propagate_context(_caller_pid, trace_ctx) do
+    safe_context_propagation(trace_ctx)
   end
 end
