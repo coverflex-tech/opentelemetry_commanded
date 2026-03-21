@@ -44,6 +44,15 @@ defmodule OpentelemetryCommanded.ProcessManagerTest do
                },
                attributes
              )
+
+      assert attributes[:"commanded.command_count"] == 1
+
+      assert attributes[:"commanded.commands"] == [
+               "Elixir.OpentelemetryCommanded.DummyApp.Commands.ProcessManagerCommand"
+             ]
+
+      assert is_integer(attributes[:"commanded.execution.duration_ms"])
+      assert attributes[:"commanded.execution.duration_ms"] >= 0
     end
 
     test "Error should create span with error set", context do
@@ -77,6 +86,9 @@ defmodule OpentelemetryCommanded.ProcessManagerTest do
              )
 
       assert exception_message =~ "some error"
+
+      assert is_integer(attributes[:"commanded.execution.duration_ms"])
+      assert attributes[:"commanded.execution.duration_ms"] >= 0
     end
 
     test "Exception should create span with error set", context do
@@ -132,6 +144,9 @@ defmodule OpentelemetryCommanded.ProcessManagerTest do
 
       stack_trace = event_attributes["exception.stacktrace"]
       assert stack_trace =~ "OpentelemetryCommanded.DummyApp.ProcessManager.handle/2"
+
+      assert is_integer(attributes[:"commanded.execution.duration_ms"])
+      assert attributes[:"commanded.execution.duration_ms"] >= 0
     end
   end
 

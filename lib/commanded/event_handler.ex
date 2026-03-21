@@ -70,8 +70,11 @@ defmodule OpentelemetryCommanded.EventHandler do
     )
   end
 
-  def handle_stop(_event, _measurements, meta, _) do
+  def handle_stop(_event, measurements, meta, _) do
     ctx = OpentelemetryTelemetry.set_current_telemetry_span(@tracer_id, meta)
+
+    duration_ms = native_to_ms(measurements[:duration])
+    Span.set_attribute(ctx, :"commanded.execution.duration_ms", duration_ms)
 
     if error = meta[:error] do
       Span.set_status(ctx, OpenTelemetry.status(:error, inspect(error)))
@@ -82,7 +85,7 @@ defmodule OpentelemetryCommanded.EventHandler do
 
   def handle_exception(
         _event,
-        _measurements,
+        measurements,
         %{kind: kind, reason: reason, stacktrace: stacktrace} = meta,
         _config
       ) do
@@ -94,6 +97,9 @@ defmodule OpentelemetryCommanded.EventHandler do
     # record exception and mark the span as errored
     Span.record_exception(ctx, exception, stacktrace)
     Span.set_status(ctx, OpenTelemetry.status(:error, inspect(reason)))
+
+    duration_ms = native_to_ms(measurements[:duration])
+    Span.set_attribute(ctx, :"commanded.execution.duration_ms", duration_ms)
 
     OpentelemetryTelemetry.end_telemetry_span(@tracer_id, meta)
   end

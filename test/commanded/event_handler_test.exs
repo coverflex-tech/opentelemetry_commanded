@@ -44,6 +44,9 @@ defmodule OpentelemetryCommanded.EventHandlerTest do
                },
                attributes
              )
+
+      assert is_integer(attributes[:"commanded.execution.duration_ms"])
+      assert attributes[:"commanded.execution.duration_ms"] >= 0
     end
 
     test "Error should create span with error set", context do
@@ -77,6 +80,9 @@ defmodule OpentelemetryCommanded.EventHandlerTest do
              )
 
       assert exception_message =~ "some error"
+
+      assert is_integer(attributes[:"commanded.execution.duration_ms"])
+      assert attributes[:"commanded.execution.duration_ms"] >= 0
     end
 
     test "Exception should create span with error set", context do
@@ -132,6 +138,9 @@ defmodule OpentelemetryCommanded.EventHandlerTest do
 
       stack_trace = event_attributes["exception.stacktrace"]
       assert stack_trace =~ "OpentelemetryCommanded.DummyApp.EventHandler.handle/2"
+
+      assert is_integer(attributes[:"commanded.execution.duration_ms"])
+      assert attributes[:"commanded.execution.duration_ms"] >= 0
     end
   end
 

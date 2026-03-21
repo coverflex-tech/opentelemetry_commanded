@@ -38,6 +38,9 @@ defmodule OpentelemetryCommanded.ApplicationTest do
                %{"commanded.command": DummyApp.Commands.Ok},
                attributes
              )
+
+      assert is_integer(attributes[:"commanded.execution.duration_ms"])
+      assert attributes[:"commanded.execution.duration_ms"] >= 0
     end
 
     test "when error create span with error status", context do
@@ -64,6 +67,9 @@ defmodule OpentelemetryCommanded.ApplicationTest do
                %{"commanded.command": DummyApp.Commands.Error},
                attributes
              )
+
+      assert is_integer(attributes[:"commanded.execution.duration_ms"])
+      assert attributes[:"commanded.execution.duration_ms"] >= 0
     end
 
     test "when no handler for Command, create span with error status", context do
@@ -110,6 +116,9 @@ defmodule OpentelemetryCommanded.ApplicationTest do
                %{"commanded.command": DummyApp.Commands.RaiseException},
                attributes
              )
+
+      assert is_integer(attributes[:"commanded.execution.duration_ms"])
+      assert attributes[:"commanded.execution.duration_ms"] >= 0
     end
   end
 

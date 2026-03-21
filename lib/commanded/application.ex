@@ -55,9 +55,12 @@ defmodule OpentelemetryCommanded.Application do
     )
   end
 
-  def handle_stop(_event, _measurements, meta, _) do
+  def handle_stop(_event, measurements, meta, _) do
     # ensure the correct span is current and update the status
     ctx = OpentelemetryTelemetry.set_current_telemetry_span(@tracer_id, meta)
+
+    duration_ms = native_to_ms(measurements[:duration])
+    Span.set_attribute(ctx, :"commanded.execution.duration_ms", duration_ms)
 
     if error = meta[:error] do
       Span.set_status(ctx, OpenTelemetry.status(:error, inspect(error)))

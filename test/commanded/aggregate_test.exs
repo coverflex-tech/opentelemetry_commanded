@@ -42,6 +42,15 @@ defmodule OpentelemetryCommanded.AggregateTest do
                },
                attributes
              )
+
+      assert attributes[:"commanded.event_count"] == 1
+
+      assert attributes[:"commanded.events"] == [
+               "Elixir.OpentelemetryCommanded.DummyApp.Events.OkEvent"
+             ]
+
+      assert is_integer(attributes[:"commanded.execution.duration_ms"])
+      assert attributes[:"commanded.execution.duration_ms"] >= 0
     end
 
     test "Error should create span with error set", context do
@@ -72,6 +81,11 @@ defmodule OpentelemetryCommanded.AggregateTest do
              )
 
       assert exception_message =~ "some error"
+
+      assert attributes[:"commanded.event_count"] == 0
+      assert attributes[:"commanded.events"] == []
+      assert is_integer(attributes[:"commanded.execution.duration_ms"])
+      assert attributes[:"commanded.execution.duration_ms"] >= 0
     end
 
     test "Exception should create span with error set", context do
@@ -124,6 +138,9 @@ defmodule OpentelemetryCommanded.AggregateTest do
 
       stack_trace = event_attributes["exception.stacktrace"]
       assert stack_trace =~ "OpentelemetryCommanded.DummyApp.Handler.handle/2"
+
+      assert is_integer(attributes[:"commanded.execution.duration_ms"])
+      assert attributes[:"commanded.execution.duration_ms"] >= 0
     end
   end
 

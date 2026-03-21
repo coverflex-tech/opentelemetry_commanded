@@ -32,4 +32,10 @@ defmodule OpentelemetryCommanded.Util do
   def struct_name(%name{}) do
     name
   end
+
+  def native_to_ms(nil), do: nil
+
+  def native_to_ms(duration) when is_integer(duration) do
+    :erlang.convert_time_unit(duration, :native, :millisecond)
+  end
 end
