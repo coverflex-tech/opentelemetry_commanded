@@ -84,6 +84,23 @@ defmodule OpentelemetryCommanded.ProcessManager do
 
     Span.set_attribute(ctx, :"commanded.commands", command_names)
 
+    # Create a child span per dispatched command for per-type metrics
+    commands
+    |> Enum.filter(&is_struct/1)
+    |> Enum.each(fn cmd ->
+      command_type = to_string(struct_name(cmd))
+
+      OpenTelemetry.Tracer.with_span "commanded.command.dispatched", %{
+        kind: :internal,
+        attributes: [
+          {:"commanded.command_type", command_type},
+          {:"commanded.process_uuid", meta.process_uuid}
+        ]
+      } do
+        :ok
+      end
+    end)
+
     duration_ms = native_to_ms(measurements[:duration])
     Span.set_attribute(ctx, :"commanded.execution.duration_ms", duration_ms)
 

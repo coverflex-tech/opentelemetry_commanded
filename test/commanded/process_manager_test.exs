@@ -20,6 +20,7 @@ defmodule OpentelemetryCommanded.ProcessManagerTest do
       assert_receive {:span,
                       span(
                         name: "commanded.process_manager.handle",
+                        span_id: pm_span_id,
                         kind: :consumer,
                         parent_span_id: parent_span_id,
                         attributes: attributes
@@ -53,6 +54,21 @@ defmodule OpentelemetryCommanded.ProcessManagerTest do
 
       assert is_integer(attributes[:"commanded.execution.duration_ms"])
       assert attributes[:"commanded.execution.duration_ms"] >= 0
+
+      # Assert child span was created for the dispatched command
+      assert_receive {:span,
+                      span(
+                        name: "commanded.command.dispatched",
+                        parent_span_id: ^pm_span_id,
+                        attributes: child_attributes
+                      )}
+
+      child_attributes = :otel_attributes.map(child_attributes)
+
+      assert child_attributes[:"commanded.command_type"] ==
+               "Elixir.OpentelemetryCommanded.DummyApp.Commands.ProcessManagerCommand"
+
+      assert child_attributes[:"commanded.process_uuid"] == "ACC123"
     end
 
     test "Error should create span with error set", context do
@@ -89,6 +105,9 @@ defmodule OpentelemetryCommanded.ProcessManagerTest do
 
       assert is_integer(attributes[:"commanded.execution.duration_ms"])
       assert attributes[:"commanded.execution.duration_ms"] >= 0
+
+      # No commands dispatched on error, so no child spans
+      refute_receive {:span, span(name: "commanded.command.dispatched")}, 100
     end
 
     test "Exception should create span with error set", context do

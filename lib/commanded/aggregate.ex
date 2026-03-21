@@ -78,6 +78,23 @@ defmodule OpentelemetryCommanded.Aggregate do
 
     Span.set_attribute(ctx, :"commanded.events", event_names)
 
+    # Create a child span per emitted domain event for per-type metrics
+    events
+    |> Enum.filter(&is_struct/1)
+    |> Enum.each(fn event ->
+      event_type = to_string(struct_name(event))
+
+      OpenTelemetry.Tracer.with_span "commanded.event.emitted", %{
+        kind: :internal,
+        attributes: [
+          {:"commanded.event_type", event_type},
+          {:"commanded.aggregate_uuid", meta.aggregate_uuid}
+        ]
+      } do
+        :ok
+      end
+    end)
+
     duration_ms = native_to_ms(measurements[:duration])
     Span.set_attribute(ctx, :"commanded.execution.duration_ms", duration_ms)
 
